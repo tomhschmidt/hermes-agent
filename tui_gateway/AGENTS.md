@@ -37,7 +37,9 @@ has a `Params` + `Result` model, every server→client request a `Params` + `Res
 (`4000` + key path) and, under `HERMES_TEST_ISOLATION=1`, raises `ContractViolation` when a handler's
 result or an emitted payload does not match its model (production only logs). `apps/shared/src/
 gateway-contract.generated.ts` (`RpcMethods`, `ServerRequestMap`, `BackendGatewayEventMap` + every value
-shape) and `gateway-contract.openrpc.json` are rendered by `scripts/gen_gateway_contracts.py`;
+shape), `gateway-contract.openrpc.json` and the Swift `apps/desktop-mac/Sources/HermesContract/
+GatewayContract.generated.swift` (`scripts/gen_gateway_contracts_swift.py`) are rendered by
+`scripts/gen_gateway_contracts.py`;
 `tests/tui_gateway/contracts/test_generated.py` fails when they are stale, so the loop is: change the model →
 regenerate → `tsc` shows every consumer the field moved. `apps/shared/src/gateway-events.ts` only adds
 the client-local synthetic events and the `GatewayEvent` envelope on top.

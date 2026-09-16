@@ -99,6 +99,7 @@ _PY_RELEVANT_CONTRACT_FILES = {
     # tests/tui_gateway/contracts/test_generated.py (rendered from tui_gateway/contracts)
     "apps/shared/src/gateway-contract.generated.ts",
     "apps/shared/src/gateway-contract.openrpc.json",
+    "apps/desktop-mac/Sources/HermesContract/GatewayContract.generated.swift",
     # tests/hermes_cli/test_desktop_slash_registry.py
     "apps/desktop/src/lib/desktop-slash-registry.json",
 }
@@ -146,6 +147,17 @@ _DESKTOP_UPDATER_FILES = {
 # and the crate's unit tests had never executed in CI at all.
 _RUST_PATHS = ("apps/bootstrap-installer/src-tauri/",)
 _RUST_FILENAMES = {"Cargo.toml", "Cargo.lock"}
+
+# Swift packages — the native macOS desktop app. Also under ``apps/``, so a
+# ``.swift`` edit alone would only run the TypeScript matrix. The emitter that
+# renders GatewayContract.generated.swift is Python, so its edits run this lane
+# too (the drift pytest already covers the Python side).
+_SWIFT_PATHS = ("apps/desktop-mac/",)
+_SWIFT_FILES = {
+    "scripts/gen_gateway_contracts.py",
+    "scripts/gen_gateway_contracts_swift.py",
+    "tui_gateway/contracts/registry.py",
+}
 
 def _is_docs(p: str) -> bool:
     if p.startswith(("skills/", "optional-skills/")):
@@ -209,6 +221,15 @@ def _is_rust(p: str) -> bool:
     )
 
 
+def _is_swift(p: str) -> bool:
+    return (
+        p.endswith(".swift")
+        or p.startswith(_SWIFT_PATHS)
+        or p in _SWIFT_FILES
+        or p.startswith("tui_gateway/contracts/")
+    )
+
+
 def _is_ci_review(p: str) -> bool:
     if p in _CI_REVIEW_FILES or p.startswith(_CI_REVIEW_PATHS):
         return True
@@ -249,6 +270,7 @@ def classify(files: list[str]) -> dict[str, bool]:
         "installer": any(_is_installer(f) for f in files),
         "desktop_updater": any(_is_desktop_updater(f) for f in files),
         "rust": any(_is_rust(f) for f in files),
+        "swift": any(_is_swift(f) for f in files),
         "mcp_catalog": any(_is_mcp_catalog(f) for f in files),
         "ci_review": any(_is_ci_review(f) for f in files),
         "nix": python_prod or frontend or any(_is_nix(f) for f in files)
@@ -267,6 +289,7 @@ def classify(files: list[str]) -> dict[str, bool]:
         ret["installer"] = True
         ret["desktop_updater"] = True
         ret["rust"] = True
+        ret["swift"] = True
         ret["nix"] = True
         ret["ci_review"] = True
 

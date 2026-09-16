@@ -54,6 +54,9 @@ outputs:
   rust:
     description: Run `cargo test` for the Tauri bootstrap installer.
     value: ${{ steps.classify.outputs.rust }}
+  swift:
+    description: Run `swift build`/`swift test` for the native macOS desktop app (apps/desktop-mac).
+    value: ${{ steps.classify.outputs.swift }}
   mcp_catalog:
     description: Require MCP catalog security review label.
     value: ${{ steps.classify.outputs.mcp_catalog }}

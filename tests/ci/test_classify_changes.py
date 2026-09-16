@@ -43,12 +43,13 @@ DEFAULT = {
     "installer": True,
     "desktop_updater": True,
     "rust": True,
+    "swift": True,
     "mcp_catalog": False,
     "ci_review": True,
 }
 
 
-def _lanes(python=False, frontend=False, site=False, scan=False, deps=False, uv_lock=False, npm_lock=False, installer=False, desktop_updater=False, rust=False, mcp_catalog=False, docker_meta=False, ci_review=False, python_prod=None, nix=None, docker=None) -> dict[str, bool]:
+def _lanes(python=False, frontend=False, site=False, scan=False, deps=False, uv_lock=False, npm_lock=False, installer=False, desktop_updater=False, rust=False, swift=False, mcp_catalog=False, docker_meta=False, ci_review=False, python_prod=None, nix=None, docker=None) -> dict[str, bool]:
     # python_prod tracks python except for tests-only diffs; default it to
     # python so the majority of cases don't need to spell it out.
     #
@@ -72,6 +73,7 @@ def _lanes(python=False, frontend=False, site=False, scan=False, deps=False, uv_
         "installer": installer,
         "desktop_updater": desktop_updater,
         "rust": rust,
+        "swift": swift,
         "mcp_catalog": mcp_catalog,
         "ci_review": ci_review,
     }
@@ -201,6 +203,30 @@ CASES = {
     "ts source alone → no rust lane": (
         ["apps/bootstrap-installer/src/main.tsx"],
         _lanes(frontend=True),
+    ),
+    # apps/desktop-mac is SwiftPM; the TypeScript matrix cannot compile it.
+    "swift source → swift": (
+        ["apps/desktop-mac/Sources/HermesGateway/JsonRpcGatewayClient.swift"],
+        _lanes(frontend=True, swift=True),
+    ),
+    "swift package manifest → swift": (
+        ["apps/desktop-mac/Package.swift"],
+        _lanes(frontend=True, swift=True),
+    ),
+    # The generated Swift contract is pinned by the Python drift test AND
+    # compiled by the Swift lane.
+    "generated swift contract → python + swift": (
+        ["apps/desktop-mac/Sources/HermesContract/GatewayContract.generated.swift"],
+        _lanes(python=True, frontend=True, swift=True),
+    ),
+    # The Swift emitter is Python: its output must still compile.
+    "swift emitter → python + swift": (
+        ["scripts/gen_gateway_contracts_swift.py"],
+        _lanes(python=True, scan=True, swift=True),
+    ),
+    "contract registry → python + swift": (
+        ["tui_gateway/contracts/registry.py"],
+        _lanes(python=True, scan=True, swift=True),
     ),
     # Unknown top-level file keeps Python on rather than risk a silent skip.
     "unknown toplevel → python": (["Makefile"], _lanes(python=True)),

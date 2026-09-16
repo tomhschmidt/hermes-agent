@@ -1,0 +1,117 @@
+# .github/workflows/swift-tests.yml
+name: Swift tests
+
+# `swift build` + `swift test` for apps/desktop-mac (the native macOS desktop
+# app). The package lives under `apps/`, so the change classifier used to file
+# a `.swift` edit as `frontend` and run the TypeScript matrix, which cannot
+# compile Swift. Two lanes:
+#
+# * macOS — the target platform. `swift test` runs every suite including the
+#   live-server one: `scripts/live-gateway-test.sh` starts a real
+#   `hermes serve --port 0` against a throwaway HERMES_HOME and drives
+#   `/api/ws` through the production `URLSessionWebSocketTask` socket, the
+#   exact connection leg the app uses.
+# * Linux — the Foundation-only packages (HermesContract, HermesGateway) build
+#   and their unit suites run against the open-source toolchain, so a
+#   contributor without a Mac still gets a signal. The live-server suite is
+#   NOT run here: swift-corelibs-foundation's URLSession has no WebSocket
+#   support (libcurl reports "WebSockets not supported"), so it would only
+#   ever report that.
+#
+# Generated-contract drift (GatewayContract.generated.swift vs the Python
+# registry) is asserted by tests/tui_gateway/contracts/test_generated.py in
+# the Python lane; the classifier forces that lane on for the generated file.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: swift test (macOS)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Select Xcode
+        run: |
+          # Newest Xcode 16.x on the image (Swift 6.x, Swift Testing built in).
+          XCODE="$(ls -d /Applications/Xcode_16*.app | sort -V | tail -n1)"
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          swift --version
+
+      - name: Cache SwiftPM
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: apps/desktop-mac/.build
+          key: swiftpm-macos-${{ hashFiles('apps/desktop-mac/Package.swift', 'apps/desktop-mac/Package.resolved') }}-${{ hashFiles('apps/desktop-mac/Sources/**/*.swift') }}
+          restore-keys: |
+            swiftpm-macos-${{ hashFiles('apps/desktop-mac/Package.swift', 'apps/desktop-mac/Package.resolved') }}-
+            swiftpm-macos-
+
+      - name: Build
+        working-directory: apps/desktop-mac
+        run: swift build --build-tests
+
+      - name: Unit tests
+        working-directory: apps/desktop-mac
+        run: swift test --skip LiveGatewayIntegrationTests
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # 8.2.0
+        with:
+          version: "0.9.28"
+          enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            uv.lock
+
+      - name: Set up Python 3.11
+        uses: ./.github/actions/retry
+        with:
+          command: uv python install 3.11
+
+      - name: Install hermes (backend for the live-server suite)
+        uses: ./.github/actions/retry
+        with:
+          # Same extras as the OS test lanes (tests-os.yml), all macOS-installable.
+          command: uv sync --locked --python 3.11 --extra all --extra dev --extra anthropic --extra mistral --extra fal --extra modal --extra daytona --extra hindsight --extra parallel-web
+
+      - name: Live `hermes serve` gateway tests
+        env:
+          PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: apps/desktop-mac/scripts/live-gateway-test.sh
+
+  linux:
+    name: swift test (Linux, Foundation packages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: swift:6.1.2-jammy
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Cache SwiftPM
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: apps/desktop-mac/.build
+          key: swiftpm-linux-${{ hashFiles('apps/desktop-mac/Package.swift', 'apps/desktop-mac/Package.resolved') }}-${{ hashFiles('apps/desktop-mac/Sources/**/*.swift') }}
+          restore-keys: |
+            swiftpm-linux-${{ hashFiles('apps/desktop-mac/Package.swift', 'apps/desktop-mac/Package.resolved') }}-
+            swiftpm-linux-
+
+      - name: Build
+        working-directory: apps/desktop-mac
+        run: swift build --build-tests
+
+      - name: Unit tests
+        working-directory: apps/desktop-mac
+        run: swift test --skip LiveGatewayIntegrationTests

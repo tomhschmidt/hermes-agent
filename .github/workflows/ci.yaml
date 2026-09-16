@@ -49,6 +49,7 @@ jobs:
       installer: ${{ steps.classify.outputs.installer }}
       desktop_updater: ${{ steps.classify.outputs.desktop_updater }}
       rust: ${{ steps.classify.outputs.rust }}
+      swift: ${{ steps.classify.outputs.swift }}
       docker_meta: ${{ steps.classify.outputs.docker_meta }}
       mcp_catalog: ${{ steps.classify.outputs.mcp_catalog }}
       ci_review: ${{ steps.classify.outputs.ci_review }}
@@ -117,6 +118,14 @@ jobs:
     # changes used to run the TypeScript matrix and nothing that compiles them.
     if: needs.detect.outputs.rust == 'true'
     uses: ./.github/workflows/rust-tests.yml
+
+  swift-tests:
+    name: Swift tests
+    needs: detect
+    # apps/desktop-mac (native macOS app) is SwiftPM; like `.rs`, a `.swift`
+    # edit under apps/ otherwise only ran the TypeScript matrix.
+    if: needs.detect.outputs.swift == 'true'
+    uses: ./.github/workflows/swift-tests.yml
 
   e2e-desktop:
     name: Desktop E2E
@@ -233,6 +242,7 @@ jobs:
       - js-tests
       - installer-tests
       - rust-tests
+      - swift-tests
       - e2e-desktop
       - docs-site
       - history-check
